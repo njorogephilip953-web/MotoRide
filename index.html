@@ -239,15 +239,23 @@ footer{background:var(--dark);color:#cbd5e1;padding:38px 5%}.footerGrid{display:
     <div class="bookingToolbar"><b id="bookingResultCount" class="muted">Loading bookings…</b><button class="btn light" type="button" onclick="clearBookingFilters()">Clear filters</button></div>
     <div class="tableWrap"><table><thead><tr><th>Booking ref</th><th>Date</th><th>Customer</th><th>Customer phone</th><th>Pickup</th><th>Destination</th><th>Service</th><th>Fare</th><th>Ride status</th><th>Payment</th><th>Assigned rider / action</th></tr></thead><tbody id="tripTable"><tr><td colspan="11">Loading…</td></tr></tbody></table></div>
    </div>
-   <div class="card" style="margin-top:18px" id="riderApprovals">
-    <h3>Rider approvals</h3>
-    <p class="muted">Only new rider applications awaiting administrator review appear here. Check the National ID and motorcycle details before approving.</p>
-    <div class="tableWrap"><table><thead><tr><th>Rider profile</th><th>National ID</th><th>Motorcycle</th><th>Registration</th><th>Application status</th><th>Admin review</th></tr></thead><tbody id="pendingRiderTable"><tr><td colspan="6">Loading pending applications…</td></tr></tbody></table></div>
-   </div>
-   <div class="card" style="margin-top:18px" id="riderRegistrationHistory">
-    <h3>Rider registration history</h3>
-    <p class="muted">A separate record of riders whose applications have already been reviewed, including approved and rejected registrations.</p>
-    <div class="tableWrap"><table><thead><tr><th>Registration date</th><th>Rider profile</th><th>National ID</th><th>Motorcycle</th><th>Registration</th><th>Decision</th><th>Online / availability</th></tr></thead><tbody id="riderHistoryTable"><tr><td colspan="7">Loading registration history…</td></tr></tbody></table></div>
+   <div class="card" style="margin-top:18px">
+    <h3>Rider records</h3>
+    <p class="muted">Choose one section at a time. Pending applications are kept separate from completed registration records.</p>
+    <div class="actions" style="margin:14px 0 18px">
+     <button class="btn green" id="riderApprovalsTab" type="button" aria-pressed="true" onclick="switchRiderAdminView('approvals')">Pending approvals</button>
+     <button class="btn light" id="riderHistoryTab" type="button" aria-pressed="false" onclick="switchRiderAdminView('history')">Registration history</button>
+    </div>
+    <div id="riderApprovals">
+     <h3>Pending rider approvals</h3>
+     <p class="muted">Only new rider applications awaiting administrator review appear here. Check the National ID and motorcycle details before approving.</p>
+     <div class="tableWrap"><table><thead><tr><th>Rider profile</th><th>National ID</th><th>Motorcycle</th><th>Registration</th><th>Application status</th><th>Admin review</th></tr></thead><tbody id="pendingRiderTable"><tr><td colspan="6">Loading pending applications…</td></tr></tbody></table></div>
+    </div>
+    <div id="riderRegistrationHistory" class="hidden">
+     <h3>Rider registration history</h3>
+     <p class="muted">Approved and rejected registrations only. Pending applications are not shown in this history.</p>
+     <div class="tableWrap"><table><thead><tr><th>Registration date</th><th>Rider profile</th><th>National ID</th><th>Motorcycle</th><th>Registration</th><th>Decision</th><th>Online / availability</th></tr></thead><tbody id="riderHistoryTable"><tr><td colspan="7">Loading registration history…</td></tr></tbody></table></div>
+    </div>
    </div>
    <div class="card" style="margin-top:18px"><h3>Recent payments</h3><div class="tableWrap"><table><thead><tr><th>Date</th><th>Method</th><th>Amount</th><th>Status</th><th>M-Pesa receipt</th></tr></thead><tbody id="paymentTable"><tr><td colspan="5">Loading…</td></tr></tbody></table></div></div>
   </div>
@@ -900,7 +908,23 @@ async function startMotoRideLaunch(){
  msg.className='notice success';msg.textContent='Official launch date recorded. Riders receive 3 free months from this date.';
  await renderAdmin();
 }
-async function renderAdmin(){
+async function switchRiderAdminView(view){
+ const approvals=document.getElementById('riderApprovals');
+ const history=document.getElementById('riderRegistrationHistory');
+ const approvalsTab=document.getElementById('riderApprovalsTab');
+ const historyTab=document.getElementById('riderHistoryTab');
+ if(!approvals||!history||!approvalsTab||!historyTab)return;
+ const showHistory=view==='history';
+ approvals.classList.toggle('hidden',showHistory);
+ history.classList.toggle('hidden',!showHistory);
+ approvalsTab.classList.toggle('green',!showHistory);
+ approvalsTab.classList.toggle('light',showHistory);
+ historyTab.classList.toggle('green',showHistory);
+ historyTab.classList.toggle('light',!showHistory);
+ approvalsTab.setAttribute('aria-pressed',String(!showHistory));
+ historyTab.setAttribute('aria-pressed',String(showHistory));
+}
+function renderAdmin(){
  const msg=document.getElementById('adminMsg');
  const {data:{user},error:authError}=await supabaseClient.auth.getUser();
  const isAdmin=!!user&&user.app_metadata&&user.app_metadata.role==='admin';
