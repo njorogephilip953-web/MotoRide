@@ -21,6 +21,11 @@ section{padding:55px 5%}.sectionHead{margin-bottom:25px}.sectionHead h2{font-siz
 .price{font-size:28px;font-weight:950;margin:10px 0}.notice{margin-top:12px;padding:12px;border-radius:11px;background:#ecfdf5;color:#166534;font-weight:750}.error{background:#fef2f2;color:#991b1b}
 .live-map{height:300px;border-radius:16px;overflow:hidden;margin-top:14px;background:#e2e8f0;border:1px solid var(--line)}
 .roleGrid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.hidden{display:none!important}
+.adminRecordDetails>summary{list-style:none;cursor:pointer;display:flex;flex-direction:column;gap:6px;padding:4px 0;font-size:18px}
+.adminRecordDetails>summary::-webkit-details-marker{display:none}
+.adminRecordDetails>summary:after{content:'＋';font-size:22px;color:var(--green);align-self:flex-end;margin-top:-28px}
+.adminRecordDetails[open]>summary:after{content:'−'}
+.adminRecordDetails>summary .muted{font-size:14px;font-weight:500;padding-right:30px}
 .tableWrap{overflow:auto}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:11px;border-bottom:1px solid var(--line);white-space:nowrap}
 .riderProfile{margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#f8fafc;white-space:normal;min-width:260px}.riderProfile summary{cursor:pointer;font-weight:700;color:#176b3a}.riderProfileGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}.riderProfileGrid>div{min-width:0}.riderProfileGrid b{display:block;color:var(--muted);font-size:12px;text-transform:uppercase}.riderProfileGrid span{display:block;overflow-wrap:anywhere;margin-top:3px}.riderProfileRow td{white-space:normal!important;background:#f8fafc}.riderProfileRow td:before{content:none!important}
  .adminRiderActions{display:flex;gap:7px;flex-wrap:wrap;min-width:190px}.adminRiderActions .btn{padding:8px 10px;font-size:13px;white-space:nowrap}
@@ -228,20 +233,23 @@ footer{background:var(--dark);color:#cbd5e1;padding:38px 5%}.footerGrid{display:
     <div class="stat"><strong id="aLaunchStatus">Not launched</strong>Official launch / free-period start</div>
     <div class="stat"><button class="btn green" type="button" onclick="startMotoRideLaunch()">Set official launch date now</button><small id="aLaunchHelp">Only press when MotoRide is officially open to riders and customers.</small></div>
    </div>
+   <div class="field" style="margin:18px 0"><label for="adminRecordSearch">Search rider and booking records</label><input id="adminRecordSearch" type="search" placeholder="Name, phone, National ID, plate, booking ref or location" oninput="searchAdminRecords()"></div>
    <div class="card" style="margin-top:18px" id="bookingManagement">
-    <div class="sectionHead"><h3>Booking Management</h3><p class="muted">Search, filter and manage customer bookings, payments and rider assignments.</p></div>
-    <div class="bookingFilters">
-     <div class="field"><label for="bookingSearch">Search bookings</label><input id="bookingSearch" type="search" placeholder="Booking ref, customer, phone, pickup or destination" oninput="renderAdminBookings()"></div>
+    <details class="adminRecordDetails">
+     <summary><strong>Booking Management</strong><span class="muted">Open to view and manage customer bookings, payments and rider assignments.</span></summary>
+     <div class="bookingFilters">
      <div class="field"><label for="bookingStatusFilter">Ride status</label><select id="bookingStatusFilter" onchange="renderAdminBookings()"><option value="">All ride statuses</option><option value="requested">Awaiting rider</option><option value="accepted">Accepted</option><option value="in_progress">In progress</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></div>
      <div class="field"><label for="bookingPaymentFilter">Payment status</label><select id="bookingPaymentFilter" onchange="renderAdminBookings()"><option value="">All payment statuses</option><option value="paid">Paid</option><option value="pending">Pending</option><option value="unpaid">Unpaid</option><option value="failed">Failed</option><option value="not_required">Not required</option></select></div>
      <div class="field"><label for="bookingServiceFilter">Service</label><select id="bookingServiceFilter" onchange="renderAdminBookings()"><option value="">All services</option><option value="ride">Motorcycle ride</option><option value="parcel">Parcel delivery</option><option value="express">Express delivery</option></select></div>
     </div>
     <div class="bookingToolbar"><b id="bookingResultCount" class="muted">Loading bookings…</b><button class="btn light" type="button" onclick="clearBookingFilters()">Clear filters</button></div>
     <div class="tableWrap"><table><thead><tr><th>Booking ref</th><th>Date</th><th>Customer</th><th>Customer phone</th><th>Pickup</th><th>Destination</th><th>Service</th><th>Fare</th><th>Ride status</th><th>Payment</th><th>Assigned rider / action</th></tr></thead><tbody id="tripTable"><tr><td colspan="11">Loading…</td></tr></tbody></table></div>
+    </details>
    </div>
    <div class="card" style="margin-top:18px">
-    <h3>Rider records</h3>
-    <p class="muted">Choose one section at a time. Pending applications are kept separate from completed registration records.</p>
+    <details class="adminRecordDetails">
+     <summary><strong>Rider records</strong><span class="muted">Open to view pending approvals and registration history.</span></summary>
+     <div style="padding-top:16px">
     <div class="actions" style="margin:14px 0 18px">
      <button class="btn green" id="riderApprovalsTab" type="button" aria-pressed="true" onclick="switchRiderAdminView('approvals')">Pending approvals</button>
      <button class="btn light" id="riderHistoryTab" type="button" aria-pressed="false" onclick="switchRiderAdminView('history')">Registration history</button>
@@ -256,6 +264,8 @@ footer{background:var(--dark);color:#cbd5e1;padding:38px 5%}.footerGrid{display:
      <p class="muted">Approved and rejected registrations only. Pending applications are not shown in this history.</p>
      <div class="tableWrap"><table><thead><tr><th>Registration date</th><th>Rider profile</th><th>National ID</th><th>Motorcycle</th><th>Registration</th><th>Decision</th><th>Online / availability</th></tr></thead><tbody id="riderHistoryTable"><tr><td colspan="7">Loading registration history…</td></tr></tbody></table></div>
     </div>
+     </div>
+    </details>
    </div>
    <div class="card" style="margin-top:18px"><h3>Recent payments</h3><div class="tableWrap"><table><thead><tr><th>Date</th><th>Method</th><th>Amount</th><th>Status</th><th>M-Pesa receipt</th></tr></thead><tbody id="paymentTable"><tr><td colspan="5">Loading…</td></tr></tbody></table></div></div>
   </div>
@@ -857,7 +867,7 @@ async function completeTrip(){
 }
 function declineTrip(){document.getElementById('riderMsg').className='notice';document.getElementById('riderMsg').textContent='Trip declined.'}
 function clearBookingFilters(){
- ['bookingSearch','bookingStatusFilter','bookingPaymentFilter','bookingServiceFilter'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=''});
+ ['adminRecordSearch','bookingStatusFilter','bookingPaymentFilter','bookingServiceFilter'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=''});
  renderAdminBookings();
 }
 function renderAdminBookings(){
@@ -865,7 +875,7 @@ function renderAdminBookings(){
  if(!body)return;
  const rides=window.adminRides||[];
  const riders=window.adminAvailableRiders||[];
- const search=(document.getElementById('bookingSearch')?.value||'').trim().toLowerCase();
+ const search=(document.getElementById('adminRecordSearch')?.value||'').trim().toLowerCase();
  const status=document.getElementById('bookingStatusFilter')?.value||'';
  const payment=document.getElementById('bookingPaymentFilter')?.value||'';
  const service=document.getElementById('bookingServiceFilter')?.value||'';
@@ -924,6 +934,17 @@ async function switchRiderAdminView(view){
  approvalsTab.setAttribute('aria-pressed',String(!showHistory));
  historyTab.setAttribute('aria-pressed',String(showHistory));
 }
+function searchAdminRecords(){
+ renderAdminBookings();
+ const term=(document.getElementById('adminRecordSearch')?.value||'').trim().toLowerCase();
+ const all=window.adminRiderRecords||[], row=window.adminRiderRow;
+ if(!row)return;
+ const matches=x=>!term||[x.id,x.full_name,x.phone,x.identification_number,x.motorcycle_model,x.motorcycle_plate,x.verification_status,x.verification_note].join(' ').toLowerCase().includes(term);
+ const pending=all.filter(x=>(x.verification_status||'pending')==='pending'&&matches(x));
+ const reviewed=all.filter(x=>(x.verification_status||'pending')!=='pending'&&matches(x));
+ document.getElementById('pendingRiderTable').innerHTML=pending.length?pending.map(x=>row(x,false)).join(''):'<tr><td colspan="6">No pending riders match this search.</td></tr>';
+ document.getElementById('riderHistoryTable').innerHTML=reviewed.length?reviewed.map(x=>row(x,true)).join(''):'<tr><td colspan="7">No registration records match this search.</td></tr>';
+}
 function renderAdmin(){
  const msg=document.getElementById('adminMsg');
  const {data:{user},error:authError}=await supabaseClient.auth.getUser();
@@ -981,10 +1002,9 @@ function renderAdmin(){
   if(history)return '<tr><td data-label="Registration date">'+(x.created_at?new Date(x.created_at).toLocaleString('en-KE'):'Date unavailable')+'</td><td data-label="Rider profile">'+profile+'</td><td data-label="National ID">'+escapeHtml(x.identification_number||'MISSING')+'</td><td data-label="Motorcycle">'+escapeHtml(x.motorcycle_model||'Missing')+'</td><td data-label="Registration">'+escapeHtml(x.motorcycle_plate||'Missing')+'</td><td data-label="Decision">'+decision+'</td><td data-label="Online / availability">'+(x.is_online?'Online':'Offline')+' / '+(x.is_available?'Available':'Busy')+'</td></tr>';
   return '<tr><td data-label="Rider profile">'+profile+'</td><td data-label="National ID">'+escapeHtml(x.identification_number||'MISSING')+'</td><td data-label="Motorcycle">'+escapeHtml(x.motorcycle_model||'Missing')+'</td><td data-label="Registration">'+escapeHtml(x.motorcycle_plate||'Missing')+'</td><td data-label="Application status">'+decision+'</td><td data-label="Admin review"><div class="adminRiderActions">'+actions+'</div></td></tr>';
  };
- const pendingRiders=riders.filter(x=>(x.verification_status||'pending')==='pending');
- const reviewedRiders=riders.filter(x=>(x.verification_status||'pending')!=='pending');
- document.getElementById('pendingRiderTable').innerHTML=pendingRiders.length?pendingRiders.map(x=>riderRow(x,false)).join(''):'<tr><td colspan="6">No rider applications are awaiting approval.</td></tr>';
- document.getElementById('riderHistoryTable').innerHTML=reviewedRiders.length?reviewedRiders.map(x=>riderRow(x,true)).join(''):'<tr><td colspan="7">No reviewed rider registrations yet.</td></tr>';
+ window.adminRiderRecords=riders;
+ window.adminRiderRow=riderRow;
+ searchAdminRecords();
  document.getElementById('paymentTable').innerHTML=payments.length?payments.map(x=>'<tr><td data-label="Date">'+(x.created_at?new Date(x.created_at).toLocaleString('en-KE'):'—')+'</td><td data-label="Method">'+escapeHtml(x.method||'—')+'</td><td data-label="Amount">'+money(x.amount)+'</td><td data-label="Status">'+escapeHtml(x.status||'—')+'</td><td data-label="M-Pesa receipt">'+escapeHtml(x.mpesa_receipt||'—')+'</td></tr>').join(''):'<tr><td colspan="5">No payments recorded yet.</td></tr>';
  msg.textContent='Live dashboard • Last updated '+new Date().toLocaleTimeString('en-KE')+'.';
 }
