@@ -474,29 +474,48 @@ toggleMpesaPhone();
 let estimatedDistanceKm=null;
 let lastRouteKey='';
 async function geocodeMotoRideAddress(address){
- const query=address+', Nyeri County, Kenya';
- let nominatimError=null;
+ const raw=String(address||'').trim();
+ const query=raw+', Chinga, Othaya, Nyeri County, Kenya';
+ const norm=value=>String(value||'').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\\s+/g,' ').trim();
+ const wanted=norm(raw).split(' ').filter(word=>word.length>2&&!['town','village','estate','kenya','county'].includes(word));
+ const score=result=>{
+  const a=result.address||result.properties||{};
+  const name=norm(result.name||result.display_name||a.name||a.locality||a.village||a.town||'');
+  const context=norm([result.display_name,a.city,a.town,a.village,a.suburb,a.neighbourhood,a.county,a.state,result.properties?.city,result.properties?.county].join(' '));
+  let points=0;
+  for(const word of wanted){if(name.includes(word))points+=8;else if(context.includes(word))points+=3;}
+  if(context.includes('chinga'))points+=3;
+  if(context.includes('othaya'))points+=3;
+  if(context.includes('nyeri'))points+=2;
+  if(norm(a.country||result.properties?.country).includes('kenya'))points+=2;
+  return points;
+ };
  try{
-  const url='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=ke&q='+encodeURIComponent(query);
+  const url='https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&namedetails=1&limit=10&countrycodes=ke&q='+encodeURIComponent(query);
   const response=await fetch(url,{headers:{'Accept':'application/json'}});
   if(response.ok){
    const results=await response.json();
-   if(results.length)return {latitude:Number(results[0].lat),longitude:Number(results[0].lon)};
-  }else nominatimError='Primary location search is unavailable.';
- }catch(error){nominatimError=error.message}
+   const local=results.filter(item=>norm(item.address?.country).includes('kenya'));
+   if(local.length){
+    local.sort((a,b)=>score(b)-score(a));
+    return {latitude:Number(local[0].lat),longitude:Number(local[0].lon)};
+   }
+  }
+ }catch(error){}
  try{
-  const photonUrl='https://photon.komoot.io/api/?limit=5&lat=-0.55&lon=36.95&q='+encodeURIComponent(query);
+  const photonUrl='https://photon.komoot.io/api/?limit=10&lat=-0.57&lon=36.85&q='+encodeURIComponent(query);
   const response=await fetch(photonUrl,{headers:{'Accept':'application/json'}});
   if(response.ok){
    const data=await response.json();
-   const feature=data.features?.find(item=>(item.properties?.country||'').toLowerCase()==='kenya');
-   if(feature){
-    const [longitude,latitude]=feature.geometry.coordinates;
+   const local=(data.features||[]).filter(item=>norm(item.properties?.country).includes('kenya'));
+   local.sort((a,b)=>score(b)-score(a));
+   if(local.length){
+    const [longitude,latitude]=local[0].geometry.coordinates;
     return {latitude:Number(latitude),longitude:Number(longitude)};
    }
   }
  }catch(error){}
- throw new Error('Could not locate "'+address+'". Try adding a nearby landmark, estate, market or town name (for example: Othaya Town, Nyeri County).');
+ throw new Error('Could not confidently locate "'+address+'". Add a nearby landmark, market or village in Chinga, Othaya.');
 }
 async function getMotoRideRouteDistance(){
  const pickupText=document.getElementById('pickup').value.trim();
