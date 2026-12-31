@@ -388,7 +388,30 @@ async function submitAuth(){
      // Logging in must never upsert or reset the rider's saved approval status.
      const {data:riderProfile,error:profileError}=await supabaseClient.from('riders').select('verification_status').eq('id',u.id).maybeSingle();
      if(profileError){box.className='notice error';box.textContent='Signed in, but your rider profile could not be checked: '+profileError.message;return}
-     if(!riderProfile){box.className='notice error';box.textContent='No rider registration was found for this account. Please register as a rider or contact MotoRide support.';return}
+     if(!riderProfile){
+       // Email-confirmation signups have no session, so their rider row is created on the first successful login.
+       const meta=u.user_metadata||{};
+       const identificationNumber=String(meta.identification_number||'').trim();
+       if(!identificationNumber){
+         box.className='notice error';
+         box.textContent='Your account exists, but its rider ID details were not saved. Please contact MotoRide support so we can complete your rider registration.';
+         return;
+       }
+       const {data:createdRider,error:createRiderError}=await supabaseClient.from('riders').insert({
+         id:u.id,
+         motorcycle_model:meta.motorcycle_model||null,
+         motorcycle_plate:meta.motorcycle_plate||null,
+         identification_number:identificationNumber,
+         is_online:false,
+         is_available:true
+       }).select('verification_status').single();
+       if(createRiderError){
+         box.className='notice error';
+         box.textContent='Your account is active, but MotoRide could not finish your rider registration: '+createRiderError.message;
+         return;
+       }
+       riderProfile=createdRider;
+     }
      box.className='notice';
      box.textContent=riderProfile.verification_status==='approved'?'Welcome back. Your rider approval is still active. You can go online when ready.':riderProfile.verification_status==='rejected'?'Your rider application is not approved. Please contact MotoRide support.':'Your rider application is awaiting its one-time administrator approval.';
    }
