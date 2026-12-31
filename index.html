@@ -152,7 +152,7 @@ footer{background:var(--dark);color:#cbd5e1;padding:38px 5%}.footerGrid{display:
     <p class="muted">Rider: <b id="riderName">Awaiting request</b></p>
     <p class="muted">ETA: <b id="eta">—</b></p>
     <div class="price" id="fare">KSh —</div>
-    <p class="muted" id="fareDistanceNote">Fare: KSh 50 starting fee + KSh 30 per road kilometre. Distance is estimated from the route.</p>
+    <p class="muted" id="fareDistanceNote">Fare: KSh 50 starting fee + KSh 25 per road kilometre. Distance is estimated from the route.</p>
    </div>
   </div>
   <div class="card" style="margin-top:18px"><h3>Your recent bookings</h3><div id="myBookings"><p class="muted">Log in to see your bookings.</p></div></div>
@@ -526,7 +526,7 @@ async function estimateFare(){
  display.textContent='Calculating road distance…';
  try{
   const km=await getMotoRideRouteDistance();
-  const fare=Math.ceil(50+30*km);
+  const fare=Math.ceil(50+25*km);
   display.textContent='KSh '+fare+' ('+km.toFixed(1)+' km)';
   return fare;
  }catch(error){
