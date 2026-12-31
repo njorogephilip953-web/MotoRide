@@ -954,7 +954,7 @@ function searchAdminRecords(){
  document.getElementById('pendingRiderTable').innerHTML=pending.length?pending.map(x=>row(x,false)).join(''):'<tr><td colspan="6">No pending riders match this search.</td></tr>';
  document.getElementById('riderHistoryTable').innerHTML=reviewed.length?reviewed.map(x=>row(x,true)).join(''):'<tr><td colspan="7">No registration records match this search.</td></tr>';
 }
-function renderAdmin(){
+async function renderAdmin(){
  const msg=document.getElementById('adminMsg');
  const {data:{user},error:authError}=await supabaseClient.auth.getUser();
  const isAdmin=!!user&&user.app_metadata&&user.app_metadata.role==='admin';
