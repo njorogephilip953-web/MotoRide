@@ -248,21 +248,12 @@ footer{background:var(--dark);color:#cbd5e1;padding:38px 5%}.footerGrid{display:
    </div>
    <div class="card" style="margin-top:18px">
     <details class="adminRecordDetails">
-     <summary><strong>Rider records</strong><span class="muted">Open to view pending approvals and registration history.</span></summary>
+     <summary><strong>Rider records</strong><span class="muted">Open to view rider registration records.</span></summary>
      <div style="padding-top:16px">
-    <div class="actions" style="margin:14px 0 18px">
-     <button class="btn green" id="riderApprovalsTab" type="button" aria-pressed="true" onclick="switchRiderAdminView('approvals')">Pending approvals</button>
-     <button class="btn light" id="riderHistoryTab" type="button" aria-pressed="false" onclick="switchRiderAdminView('history')">Registration history</button>
-    </div>
-    <div id="riderApprovals">
-     <h3>Pending rider approvals</h3>
-     <p class="muted">Only new rider applications awaiting administrator review appear here. Check the National ID and motorcycle details before approving.</p>
-     <div class="tableWrap"><table><thead><tr><th>Rider profile</th><th>National ID</th><th>Motorcycle</th><th>Registration</th><th>Application status</th><th>Admin review</th></tr></thead><tbody id="pendingRiderTable"><tr><td colspan="6">Loading pending applications…</td></tr></tbody></table></div>
-    </div>
-    <div id="riderRegistrationHistory" class="hidden">
-     <h3>Rider registration history</h3>
-     <p class="muted">Approved and rejected registrations only. Pending applications are not shown in this history.</p>
-     <div class="tableWrap"><table><thead><tr><th>Registration date</th><th>Rider profile</th><th>National ID</th><th>Motorcycle</th><th>Registration</th><th>Decision</th><th>Online / availability</th></tr></thead><tbody id="riderHistoryTable"><tr><td colspan="7">Loading registration history…</td></tr></tbody></table></div>
+    <div id="riderRegistrationHistory">
+     <h3>Rider registrations</h3>
+     <p class="muted">All rider registrations and current availability. Rider accounts can sign in without administrator approval.</p>
+     <div class="tableWrap"><table><thead><tr><th>Registration date</th><th>Rider profile</th><th>National ID</th><th>Motorcycle</th><th>Registration</th><th>Account status</th><th>Online / availability</th></tr></thead><tbody id="riderHistoryTable"><tr><td colspan="7">Loading rider registrations…</td></tr></tbody></table></div>
     </div>
      </div>
     </details>
@@ -383,7 +374,7 @@ async function submitAuth(){
      const payload={id:u.id,motorcycle_model:document.getElementById('authRiderModel').value.trim()||null,motorcycle_plate:document.getElementById('authRiderPlate').value.trim()||null,identification_number:document.getElementById('authRiderId').value.trim()||null,is_online:false,is_available:true};
      const {error:re}=await supabaseClient.from('riders').upsert(payload,{onConflict:'id'});
      if(re){box.className='notice error';box.textContent='Account created, but rider profile could not be saved: '+re.message;return}
-     box.className='notice';box.textContent='Rider registration saved. An administrator must approve it once before you can go online.';
+     box.className='notice';box.textContent='Rider registration saved. Your account is active and you can sign in immediately.';
    }else{
      // Logging in must never upsert or reset the rider's saved approval status.
      const {data:riderProfile,error:profileError}=await supabaseClient.from('riders').select('verification_status').eq('id',u.id).maybeSingle();
@@ -705,7 +696,7 @@ async function loadRiderProfile(){
  document.getElementById('acceptTripBtn').classList.toggle('hidden',!!activeRide);
  const onlineBtn=document.getElementById('toggleOnlineBtn');if(onlineBtn){onlineBtn.disabled=!!activeRide;onlineBtn.textContent=activeRide?'Busy — trip in progress':(online?'Go offline':'Go online');}
  if(activeRide){document.getElementById('rpick').textContent=activeRide.pickup_location;document.getElementById('rdest').textContent=activeRide.destination;document.getElementById('rfare').textContent='KSh '+Number(activeRide.fare||0);document.getElementById('riderMsg').textContent='Trip in progress. You are unavailable for new bookings.';renderRiderCustomerMap(activeRide,true);}else clearRiderCustomerMap();
- const msg=document.getElementById('onlineMsg'); if(msg)msg.textContent=data.verification_status==='approved'?(activeRide?'Trip in progress — GPS active, unavailable for new bookings':(online?'Online — GPS active, searching for nearby trips':'Approved — offline')):data.verification_status==='rejected'?'Profile rejected: '+(data.verification_note||'Please contact MotoRide support.'):'Profile submitted — awaiting MotoRide administrator approval. You cannot go online yet.';
+ const msg=document.getElementById('onlineMsg'); if(msg)msg.textContent=activeRide?'Trip in progress — GPS active, unavailable for new bookings':(online?'Online — GPS active, searching for nearby trips':'Your rider account is active. You are offline.');
 }
 
 async function payRiderSubscription(){
@@ -743,7 +734,7 @@ async function toggleOnline(btn){
  const saved=await saveRiderProfile();
  if(saved===false)return;
  const {data:verification}=await supabaseClient.from('riders').select('verification_status').eq('id',user.id).maybeSingle();
- if(verification?.verification_status!=='approved'){m.className='notice error';m.textContent='Your rider profile is awaiting administrator approval. You cannot go online yet.';return}
+ if(!verification){m.className='notice error';m.textContent='Your rider profile could not be found. Please complete rider registration first.';return}
  const next=!online;
  if(next){
   let pos;
@@ -951,20 +942,8 @@ async function startMotoRideLaunch(){
  await renderAdmin();
 }
 async function switchRiderAdminView(view){
- const approvals=document.getElementById('riderApprovals');
  const history=document.getElementById('riderRegistrationHistory');
- const approvalsTab=document.getElementById('riderApprovalsTab');
- const historyTab=document.getElementById('riderHistoryTab');
- if(!approvals||!history||!approvalsTab||!historyTab)return;
- const showHistory=view==='history';
- approvals.classList.toggle('hidden',showHistory);
- history.classList.toggle('hidden',!showHistory);
- approvalsTab.classList.toggle('green',!showHistory);
- approvalsTab.classList.toggle('light',showHistory);
- historyTab.classList.toggle('green',showHistory);
- historyTab.classList.toggle('light',!showHistory);
- approvalsTab.setAttribute('aria-pressed',String(!showHistory));
- historyTab.setAttribute('aria-pressed',String(showHistory));
+ if(history)history.classList.remove('hidden');
 }
 function searchAdminRecords(){
  renderAdminBookings();
@@ -972,10 +951,8 @@ function searchAdminRecords(){
  const all=window.adminRiderRecords||[], row=window.adminRiderRow;
  if(!row)return;
  const matches=x=>!term||[x.id,x.full_name,x.phone,x.identification_number,x.motorcycle_model,x.motorcycle_plate,x.verification_status,x.verification_note].join(' ').toLowerCase().includes(term);
- const pending=all.filter(x=>(x.verification_status||'pending')==='pending'&&matches(x));
- const reviewed=all.filter(x=>(x.verification_status||'pending')!=='pending'&&matches(x));
- document.getElementById('pendingRiderTable').innerHTML=pending.length?pending.map(x=>row(x,false)).join(''):'<tr><td colspan="6">No pending riders match this search.</td></tr>';
- document.getElementById('riderHistoryTable').innerHTML=reviewed.length?reviewed.map(x=>row(x,true)).join(''):'<tr><td colspan="7">No registration records match this search.</td></tr>';
+ const reviewed=all.filter(matches);
+ document.getElementById('riderHistoryTable').innerHTML=reviewed.length?reviewed.map(x=>row(x)).join(''):'<tr><td colspan="7">No rider registrations match this search.</td></tr>';
 }
 async function renderAdmin(){
  const msg=document.getElementById('adminMsg');
@@ -1026,13 +1003,9 @@ async function renderAdmin(){
  window.adminRides=rides;
  window.adminAvailableRiders=riders;
  renderAdminBookings();
- const riderRow=(x,history=false)=>{
-  const status=x.verification_status||'pending';
-  const actions=status==='approved'?'<button class="btn light" type="button" onclick="adminReviewRider(\''+x.id+'\',\'rejected\')">Suspend / reject</button>':status==='rejected'?'<button class="btn green" type="button" onclick="adminReviewRider(\''+x.id+'\',\'approved\')">Reapprove</button>':'<button class="btn green" type="button" onclick="adminReviewRider(\''+x.id+'\',\'approved\')">Approve rider</button><button class="btn light" type="button" onclick="adminReviewRider(\''+x.id+'\',\'rejected\')">Reject</button>';
+ const riderRow=(x)=>{
   const profile='<b>'+escapeHtml(x.full_name||'Name missing')+'</b><br><a href="tel:'+escapeHtml(x.phone||'')+'">'+escapeHtml(x.phone||'Phone missing')+'</a><br><small>'+escapeHtml(String(x.id))+'</small>';
-  const decision=escapeHtml(status.toUpperCase())+(x.verification_note?'<br><small>'+escapeHtml(x.verification_note)+'</small>':'');
-  if(history)return '<tr><td data-label="Registration date">'+(x.created_at?new Date(x.created_at).toLocaleString('en-KE'):'Date unavailable')+'</td><td data-label="Rider profile">'+profile+'</td><td data-label="National ID">'+escapeHtml(x.identification_number||'MISSING')+'</td><td data-label="Motorcycle">'+escapeHtml(x.motorcycle_model||'Missing')+'</td><td data-label="Registration">'+escapeHtml(x.motorcycle_plate||'Missing')+'</td><td data-label="Decision">'+decision+'</td><td data-label="Online / availability">'+(x.is_online?'Online':'Offline')+' / '+(x.is_available?'Available':'Busy')+'</td></tr>';
-  return '<tr><td data-label="Rider profile">'+profile+'</td><td data-label="National ID">'+escapeHtml(x.identification_number||'MISSING')+'</td><td data-label="Motorcycle">'+escapeHtml(x.motorcycle_model||'Missing')+'</td><td data-label="Registration">'+escapeHtml(x.motorcycle_plate||'Missing')+'</td><td data-label="Application status">'+decision+'</td><td data-label="Admin review"><div class="adminRiderActions">'+actions+'</div></td></tr>';
+  return '<tr><td data-label="Registration date">'+(x.created_at?new Date(x.created_at).toLocaleString('en-KE'):'Date unavailable')+'</td><td data-label="Rider profile">'+profile+'</td><td data-label="National ID">'+escapeHtml(x.identification_number||'MISSING')+'</td><td data-label="Motorcycle">'+escapeHtml(x.motorcycle_model||'Missing')+'</td><td data-label="Registration">'+escapeHtml(x.motorcycle_plate||'Missing')+'</td><td data-label="Account status">Active</td><td data-label="Online / availability">'+(x.is_online?'Online':'Offline')+' / '+(x.is_available?'Available':'Busy')+'</td></tr>';
  };
  window.adminRiderRecords=riders;
  window.adminRiderRow=riderRow;
