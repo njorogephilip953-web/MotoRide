@@ -139,7 +139,7 @@ footer{background:var(--dark);color:#cbd5e1;padding:38px 5%}.footerGrid{display:
     <div class="field"><label>Pickup location</label><input id="pickup" placeholder="e.g. Westlands"><button class="btn light" type="button" style="margin-top:8px" onclick="capturePickupLocation()">Use my current GPS location</button><small id="pickupGpsMsg" class="muted">Allow location access so MotoRide can match you with nearby riders.</small></div>
     <div class="field"><label>Destination</label><input id="dest" placeholder="e.g. Nairobi CBD"></div>
     <div class="field"><label>Service</label>
-      <select id="service"><option value="ride">Motorcycle Ride</option><option value="parcel">Parcel Delivery</option><option value="express">Express Delivery</option></select>
+      <select id="service" onchange="estimateFare()"><option value="ride">Motorcycle Ride</option><option value="parcel">Parcel Delivery</option><option value="express">Express Delivery</option></select>
     </div>
     <div class="field"><label>Payment method</label><input id="pay" type="text" value="M-Pesa" readonly aria-readonly="true"><small class="muted">MotoRide accepts M-Pesa payments only.</small></div>
     <div class="field" id="mpesaPhoneField"><label>M-Pesa phone number</label><input id="mpesaPhone" type="tel" inputmode="tel" placeholder="254708374149" autocomplete="tel"><small class="muted"><b>Daraja sandbox:</b> use the simulator test MSISDN <b>254708374149</b> (or the exact test number shown in your app’s Daraja test data). Your normal personal M-Pesa number will not receive a real-money prompt in sandbox. <b>Production:</b> customers will enter their own registered M-Pesa number.</small></div>
@@ -458,6 +458,8 @@ function estimateFare(){
  document.getElementById('fare').textContent='KSh '+fare;
  return fare;
 }
+
+estimateFare();
 
 async function estimateAndRequest(){
  const p=document.getElementById('pickup').value.trim(),d=document.getElementById('dest').value.trim(),msg=document.getElementById('bookmsg');
