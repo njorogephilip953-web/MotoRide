@@ -136,8 +136,9 @@ footer{background:var(--dark);color:#cbd5e1;padding:38px 5%}.footerGrid{display:
    <div class="card">
     <div class="field"><label for="customerName">Your full name</label><input id="customerName" type="text" autocomplete="name" placeholder="Enter your full name" required></div>
     <div class="field"><label for="customerPhone">Your phone number</label><input id="customerPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="07XXXXXXXX" required></div>
-    <div class="field"><label>Pickup location</label><input id="pickup" placeholder="Enter pickup area or use GPS" oninput="customerPickupCoords=null" onblur="estimateFare()"><button class="btn light" type="button" style="margin-top:8px" onclick="capturePickupLocation()">Use my current GPS location</button><small id="pickupGpsMsg" class="muted">Allow location access so MotoRide can match you with nearby riders.</small></div>
-    <div class="field"><label>Destination</label><input id="dest" placeholder="Enter a clear destination address" onblur="estimateFare()"></div>
+    <div class="field"><label>Pickup location</label><input id="pickup" placeholder="Enter pickup area or use GPS" oninput="customerPickupCoords=null; scheduleFareEstimate()" onchange="estimateFare()" onblur="estimateFare()"><button class="btn light" type="button" style="margin-top:8px" onclick="capturePickupLocation()">Use my current GPS location</button><small id="pickupGpsMsg" class="muted">Allow location access so MotoRide can match you with nearby riders.</small></div>
+    <div class="field"><label>Destination</label><input id="dest" placeholder="Enter a clear destination address" oninput="scheduleFareEstimate()" onchange="estimateFare()" onblur="estimateFare()"></div>
+    <button class="btn light" type="button" style="width:100%;margin:4px 0 12px" onclick="estimateFare()">Calculate fare</button>
     <div class="field"><label>Service</label>
       <select id="service" onchange="estimateFare()"><option value="ride">Motorcycle Ride</option><option value="parcel">Parcel Delivery</option><option value="express">Express Delivery</option></select>
     </div>
@@ -553,7 +554,13 @@ async function getMotoRideRouteDistance(){
  return estimatedDistanceKm;
 }
 let fareEstimateRequest=0;
+let fareEstimateTimer=null;
+function scheduleFareEstimate(){
+ if(fareEstimateTimer)clearTimeout(fareEstimateTimer);
+ fareEstimateTimer=setTimeout(()=>{fareEstimateTimer=null;estimateFare();},900);
+}
 async function estimateFare(){
+ if(fareEstimateTimer){clearTimeout(fareEstimateTimer);fareEstimateTimer=null;}
  const requestId=++fareEstimateRequest;
  const display=document.getElementById('fare');
  if(!document.getElementById('pickup').value.trim()||!document.getElementById('dest').value.trim()){
