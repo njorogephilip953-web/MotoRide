@@ -476,7 +476,7 @@ let lastRouteKey='';
 async function geocodeMotoRideAddress(address){
  const raw=String(address||'').trim();
  if(!raw)throw new Error('Enter a pickup or destination.');
- const norm=value=>String(value||'').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\\s+/g,' ').trim();
+ const norm=value=>String(value||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
  const words=norm(raw).split(' ').filter(word=>word.length>2&&!['town','village','estate','market','kenya','county'].includes(word));
  const query=raw+', Othaya, Nyeri County, Kenya';
  const score=(name,context,county,country)=>{
