@@ -360,7 +360,7 @@ async function submitAuth(){
      identification_number:document.getElementById('authRiderId').value.trim()
    }:{role:'customer'};
    result=await supabaseClient.auth.signUp({email:e,password:p,options:{
-     emailRedirectTo:window.location.origin+window.location.pathname,
+     emailRedirectTo:'https://njorogephilip953-web.github.io/MotoRide/',
      data:riderData
    }});
  }
