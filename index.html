@@ -475,47 +475,57 @@ let estimatedDistanceKm=null;
 let lastRouteKey='';
 async function geocodeMotoRideAddress(address){
  const raw=String(address||'').trim();
- const query=raw+', Chinga, Othaya, Nyeri County, Kenya';
+ if(!raw)throw new Error('Enter a pickup or destination.');
  const norm=value=>String(value||'').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\\s+/g,' ').trim();
- const wanted=norm(raw).split(' ').filter(word=>word.length>2&&!['town','village','estate','kenya','county'].includes(word));
- const score=result=>{
-  const a=result.address||result.properties||{};
-  const name=norm(result.name||result.display_name||a.name||a.locality||a.village||a.town||'');
-  const context=norm([result.display_name,a.city,a.town,a.village,a.suburb,a.neighbourhood,a.county,a.state,result.properties?.city,result.properties?.county].join(' '));
+ const words=norm(raw).split(' ').filter(word=>word.length>2&&!['town','village','estate','market','kenya','county'].includes(word));
+ const query=raw+', Othaya, Nyeri County, Kenya';
+ const score=(name,context,county,country)=>{
+  const n=norm(name), c=norm(context), co=norm(county), cn=norm(country);
   let points=0;
-  for(const word of wanted){if(name.includes(word))points+=8;else if(context.includes(word))points+=3;}
-  if(context.includes('chinga'))points+=3;
-  if(context.includes('othaya'))points+=3;
-  if(context.includes('nyeri'))points+=2;
-  if(norm(a.country||result.properties?.country).includes('kenya'))points+=2;
+  for(const word of words){
+   if(n===word)points+=20;
+   else if(n.includes(word))points+=12;
+   else if(c.includes(word))points+=5;
+   else points-=4;
+  }
+  if(co.includes('nyeri'))points+=5;
+  else if(co&& !co.includes('nyeri'))points-=8;
+  if(c.includes('othaya'))points+=4;
+  if(cn.includes('kenya'))points+=3;
+  else points-=20;
   return points;
  };
+ let candidates=[];
  try{
   const url='https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&namedetails=1&limit=10&countrycodes=ke&q='+encodeURIComponent(query);
   const response=await fetch(url,{headers:{'Accept':'application/json'}});
   if(response.ok){
    const results=await response.json();
-   const local=results.filter(item=>norm(item.address?.country).includes('kenya'));
-   if(local.length){
-    local.sort((a,b)=>score(b)-score(a));
-    return {latitude:Number(local[0].lat),longitude:Number(local[0].lon)};
-   }
+   candidates=results.map(item=>{
+    const addr=item.address||{};
+    const name=item.namedetails?.name||addr.village||addr.town||addr.suburb||addr.locality||item.name||'';
+    const context=[item.display_name,addr.city,addr.town,addr.village,addr.suburb,addr.neighbourhood,addr.locality,addr.county,addr.state].join(' ');
+    return {latitude:Number(item.lat),longitude:Number(item.lon),score:score(name,context,addr.county,addr.country)};
+   }).filter(item=>Number.isFinite(item.latitude)&&Number.isFinite(item.longitude));
   }
  }catch(error){}
- try{
-  const photonUrl='https://photon.komoot.io/api/?limit=10&lat=-0.57&lon=36.85&q='+encodeURIComponent(query);
-  const response=await fetch(photonUrl,{headers:{'Accept':'application/json'}});
-  if(response.ok){
-   const data=await response.json();
-   const local=(data.features||[]).filter(item=>norm(item.properties?.country).includes('kenya'));
-   local.sort((a,b)=>score(b)-score(a));
-   if(local.length){
-    const [longitude,latitude]=local[0].geometry.coordinates;
-    return {latitude:Number(latitude),longitude:Number(longitude)};
+ if(!candidates.length){
+  try{
+   const photonUrl='https://photon.komoot.io/api/?limit=10&lat=-0.57&lon=36.95&q='+encodeURIComponent(query);
+   const response=await fetch(photonUrl,{headers:{'Accept':'application/json'}});
+   if(response.ok){
+    const data=await response.json();
+    candidates=(data.features||[]).map(item=>{
+     const p=item.properties||{};
+     const [longitude,latitude]=item.geometry.coordinates;
+     return {latitude:Number(latitude),longitude:Number(longitude),score:score(p.name,[p.name,p.city,p.town,p.village,p.suburb,p.district,p.county,p.state].join(' '),p.county,p.country)};
+    }).filter(item=>Number.isFinite(item.latitude)&&Number.isFinite(item.longitude));
    }
-  }
- }catch(error){}
- throw new Error('Could not confidently locate "'+address+'". Add a nearby landmark, market or village in Chinga, Othaya.');
+  }catch(error){}
+ }
+ candidates.sort((a,b)=>b.score-a.score);
+ if(candidates.length&&candidates[0].score>=8)return {latitude:candidates[0].latitude,longitude:candidates[0].longitude};
+ throw new Error('Could not confidently identify "'+raw+'" in Othaya, Nyeri. Add a nearby landmark or use GPS so MotoRide does not calculate a misleading fare.');
 }
 async function getMotoRideRouteDistance(){
  const pickupText=document.getElementById('pickup').value.trim();
