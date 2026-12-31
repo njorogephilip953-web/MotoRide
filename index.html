@@ -136,8 +136,8 @@ footer{background:var(--dark);color:#cbd5e1;padding:38px 5%}.footerGrid{display:
    <div class="card">
     <div class="field"><label for="customerName">Your full name</label><input id="customerName" type="text" autocomplete="name" placeholder="Enter your full name" required></div>
     <div class="field"><label for="customerPhone">Your phone number</label><input id="customerPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="07XXXXXXXX" required></div>
-    <div class="field"><label>Pickup location</label><input id="pickup" placeholder="e.g. Westlands"><button class="btn light" type="button" style="margin-top:8px" onclick="capturePickupLocation()">Use my current GPS location</button><small id="pickupGpsMsg" class="muted">Allow location access so MotoRide can match you with nearby riders.</small></div>
-    <div class="field"><label>Destination</label><input id="dest" placeholder="e.g. Nairobi CBD"></div>
+    <div class="field"><label>Pickup location</label><input id="pickup" placeholder="Enter pickup area or use GPS" onblur="estimateFare()"><button class="btn light" type="button" style="margin-top:8px" onclick="capturePickupLocation()">Use my current GPS location</button><small id="pickupGpsMsg" class="muted">Allow location access so MotoRide can match you with nearby riders.</small></div>
+    <div class="field"><label>Destination</label><input id="dest" placeholder="Enter a clear destination address" onblur="estimateFare()"></div>
     <div class="field"><label>Service</label>
       <select id="service" onchange="estimateFare()"><option value="ride">Motorcycle Ride</option><option value="parcel">Parcel Delivery</option><option value="express">Express Delivery</option></select>
     </div>
@@ -152,7 +152,7 @@ footer{background:var(--dark);color:#cbd5e1;padding:38px 5%}.footerGrid{display:
     <p class="muted">Rider: <b id="riderName">Awaiting request</b></p>
     <p class="muted">ETA: <b id="eta">—</b></p>
     <div class="price" id="fare">KSh —</div>
-    <p class="muted">Final fare will use real distance when maps/GPS are connected.</p>
+    <p class="muted" id="fareDistanceNote">Fare: KSh 50 starting fee + KSh 30 per road kilometre. Distance is estimated from the route.</p>
    </div>
   </div>
   <div class="card" style="margin-top:18px"><h3>Your recent bookings</h3><div id="myBookings"><p class="muted">Log in to see your bookings.</p></div></div>
@@ -451,15 +451,55 @@ function toggleMpesaPhone(){
 }
 toggleMpesaPhone();
 
-function estimateFare(){
- const type=document.getElementById('service').value;
- const base={ride:150,parcel:250,express:350}[type]||150;
- const fare=base+100;
- document.getElementById('fare').textContent='KSh '+fare;
- return fare;
+let estimatedDistanceKm=null;
+let lastRouteKey='';
+async function geocodeMotoRideAddress(address){
+ const url='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=ke&q='+encodeURIComponent(address);
+ const response=await fetch(url,{headers:{'Accept':'application/json'}});
+ if(!response.ok)throw new Error('Could not find that location. Check the spelling and include the town or area.');
+ const results=await response.json();
+ if(!results.length)throw new Error('Location not found. Enter a more specific Kenyan pickup or destination.');
+ return {latitude:Number(results[0].lat),longitude:Number(results[0].lon)};
 }
-
-estimateFare();
+async function getMotoRideRouteDistance(){
+ const pickupText=document.getElementById('pickup').value.trim();
+ const destinationText=document.getElementById('dest').value.trim();
+ if(!pickupText||!destinationText)throw new Error('Enter both pickup and destination to calculate the distance.');
+ const key=(customerPickupCoords?customerPickupCoords.latitude+','+customerPickupCoords.longitude:pickupText)+'|'+destinationText;
+ if(key===lastRouteKey&&estimatedDistanceKm!==null)return estimatedDistanceKm;
+ const start=customerPickupCoords||await geocodeMotoRideAddress(pickupText);
+ const end=await geocodeMotoRideAddress(destinationText);
+ const routeUrl='https://router.project-osrm.org/route/v1/driving/'+start.longitude+','+start.latitude+';'+end.longitude+','+end.latitude+'?overview=false&alternatives=false&steps=false';
+ const response=await fetch(routeUrl);
+ if(!response.ok)throw new Error('The road-distance service is unavailable. Please try again shortly.');
+ const data=await response.json();
+ if(data.code!=='Ok'||!data.routes?.length)throw new Error('A driving route could not be found. Check both locations.');
+ estimatedDistanceKm=data.routes[0].distance/1000;
+ lastRouteKey=key;
+ return estimatedDistanceKm;
+}
+async function estimateFare(){
+ const display=document.getElementById('fare');
+ const type=document.getElementById('service').value;
+ if(!document.getElementById('pickup').value.trim()||!document.getElementById('dest').value.trim()){
+  estimatedDistanceKm=null;lastRouteKey='';
+  display.textContent='Enter pickup and destination';
+  return null;
+ }
+ display.textContent='Calculating road distance…';
+ try{
+  const km=await getMotoRideRouteDistance();
+  const fare=Math.ceil(50+30*km);
+  display.textContent='KSh '+fare+' ('+km.toFixed(1)+' km)';
+  return fare;
+ }catch(error){
+  estimatedDistanceKm=null;lastRouteKey='';
+  display.textContent='Distance unavailable — check locations';
+  const note=document.getElementById('fareDistanceNote');
+  if(note)note.textContent=error.message;
+  return null;
+ }
+}
 
 async function estimateAndRequest(){
  const p=document.getElementById('pickup').value.trim(),d=document.getElementById('dest').value.trim(),msg=document.getElementById('bookmsg');
@@ -472,7 +512,8 @@ async function estimateAndRequest(){
  if(!/^[+0-9][0-9\\s-]{7,14}$/.test(customerPhone)){msg.className='notice error';msg.textContent='Enter a valid phone number, for example 0712345678.';return}
  const service=document.getElementById('service').value;
  const payment='M-Pesa';
- const fare=estimateFare();
+ const fare=await estimateFare();
+  if(fare===null){msg.className='notice error';msg.textContent='MotoRide could not calculate the road distance. Check the pickup and destination, then try again.';return}
  const mpesaPhone=document.getElementById('mpesaPhone')?.value.trim()||'';
  if(payment==='M-Pesa'&&!mpesaPhone){msg.className='notice error';msg.textContent='Enter the M-Pesa phone number to receive the payment prompt.';return}
  msg.className='notice';msg.textContent='Saving your customer details…';
