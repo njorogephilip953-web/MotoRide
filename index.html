@@ -666,7 +666,7 @@ async function saveRiderProfile(){
  const fullName=document.getElementById('rname').value.trim();
  const phone=document.getElementById('rphone').value.trim();
  if(!fullName||!phone){m.className='notice error';m.textContent='Please enter your full name and phone number before saving your rider profile.';return false}
- const {error:profileError}=await supabaseClient.from('profiles').upsert({id:user.id,full_name:fullName,phone,role:'rider'},{onConflict:'id'});
+ const {error:profileError}=await supabaseClient.from('profiles').upsert({id:user.id,full_name:fullName,phone},{onConflict:'id'});
  if(profileError){m.className='notice error';m.textContent='Could not save name and phone: '+profileError.message;return false}
  const payload={id:user.id,motorcycle_model:document.getElementById('rmodel').value.trim()||null,motorcycle_plate:document.getElementById('reg').value.trim()||null,identification_number:nationalId};
  const {error}=await supabaseClient.from('riders').upsert(payload,{onConflict:'id'});
