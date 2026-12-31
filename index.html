@@ -454,12 +454,29 @@ toggleMpesaPhone();
 let estimatedDistanceKm=null;
 let lastRouteKey='';
 async function geocodeMotoRideAddress(address){
- const url='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=ke&q='+encodeURIComponent(address);
- const response=await fetch(url,{headers:{'Accept':'application/json'}});
- if(!response.ok)throw new Error('Could not find that location. Check the spelling and include the town or area.');
- const results=await response.json();
- if(!results.length)throw new Error('Location not found. Enter a more specific Kenyan pickup or destination.');
- return {latitude:Number(results[0].lat),longitude:Number(results[0].lon)};
+ const query=address+', Nyeri County, Kenya';
+ let nominatimError=null;
+ try{
+  const url='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=ke&q='+encodeURIComponent(query);
+  const response=await fetch(url,{headers:{'Accept':'application/json'}});
+  if(response.ok){
+   const results=await response.json();
+   if(results.length)return {latitude:Number(results[0].lat),longitude:Number(results[0].lon)};
+  }else nominatimError='Primary location search is unavailable.';
+ }catch(error){nominatimError=error.message}
+ try{
+  const photonUrl='https://photon.komoot.io/api/?limit=5&lat=-0.55&lon=36.95&q='+encodeURIComponent(query);
+  const response=await fetch(photonUrl,{headers:{'Accept':'application/json'}});
+  if(response.ok){
+   const data=await response.json();
+   const feature=data.features?.find(item=>(item.properties?.country||'').toLowerCase()==='kenya');
+   if(feature){
+    const [longitude,latitude]=feature.geometry.coordinates;
+    return {latitude:Number(latitude),longitude:Number(longitude)};
+   }
+  }
+ }catch(error){}
+ throw new Error('Could not locate "'+address+'". Try adding a nearby landmark, estate, market or town name (for example: Othaya Town, Nyeri County).');
 }
 async function getMotoRideRouteDistance(){
  const pickupText=document.getElementById('pickup').value.trim();
