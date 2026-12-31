@@ -379,10 +379,19 @@ async function submitAuth(){
  if(authMode==='signup' && !data.session){box.className='notice';box.textContent=authRole==='rider'?'Rider account created. Check your email to confirm it, then return and log in.':'Account created. Check your email to confirm the account, then return here and log in.';return}
  if(authRole==='rider'){
    const u=data.user;
-   const payload={id:u.id,motorcycle_model:document.getElementById('authRiderModel').value.trim()||null,motorcycle_plate:document.getElementById('authRiderPlate').value.trim()||null,identification_number:document.getElementById('authRiderId').value.trim()||null,is_online:false,is_available:true};
-   const {error:re}=await supabaseClient.from('riders').upsert(payload,{onConflict:'id'});
-   if(re){box.className='notice error';box.textContent='Account signed in, but rider profile could not be saved: '+re.message;return}
-   box.className='notice';box.textContent='Rider account ready. Open Rider and go online when you are ready.';
+   if(authMode==='signup'){
+     const payload={id:u.id,motorcycle_model:document.getElementById('authRiderModel').value.trim()||null,motorcycle_plate:document.getElementById('authRiderPlate').value.trim()||null,identification_number:document.getElementById('authRiderId').value.trim()||null,is_online:false,is_available:true};
+     const {error:re}=await supabaseClient.from('riders').upsert(payload,{onConflict:'id'});
+     if(re){box.className='notice error';box.textContent='Account created, but rider profile could not be saved: '+re.message;return}
+     box.className='notice';box.textContent='Rider registration saved. An administrator must approve it once before you can go online.';
+   }else{
+     // Logging in must never upsert or reset the rider's saved approval status.
+     const {data:riderProfile,error:profileError}=await supabaseClient.from('riders').select('verification_status').eq('id',u.id).maybeSingle();
+     if(profileError){box.className='notice error';box.textContent='Signed in, but your rider profile could not be checked: '+profileError.message;return}
+     if(!riderProfile){box.className='notice error';box.textContent='No rider registration was found for this account. Please register as a rider or contact MotoRide support.';return}
+     box.className='notice';
+     box.textContent=riderProfile.verification_status==='approved'?'Welcome back. Your rider approval is still active. You can go online when ready.':riderProfile.verification_status==='rejected'?'Your rider application is not approved. Please contact MotoRide support.':'Your rider application is awaiting its one-time administrator approval.';
+   }
  } else {box.className='notice';box.textContent='You are signed in. You can now book a ride.';}
  setTimeout(closeAuth,900);
 }
